@@ -50,8 +50,8 @@
     text-transform:uppercase;border-top:1px solid var(--line);padding-top:8px}
   .grp:first-child{border-top:none;padding-top:0;margin-top:0}
   .panel{background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:12px}
-  .chartwrap{position:relative;height:300px}
-  .chartwrap.mid{height:130px}
+  .chartwrap{position:relative;height:440px}
+  .chartwrap.mid{height:150px}
   .chartcap{font-size:11.5px;color:var(--fg2);margin:8px 0 4px;font-family:var(--mono)}
   .chartcap b{color:var(--fg)}
   table{width:100%;border-collapse:collapse;font-size:12px;font-family:var(--mono)}
@@ -86,6 +86,25 @@
   .hint{font-size:11.5px;color:var(--fg3);margin:6px 0 0}
   @media(max-width:900px){.layout{grid-template-columns:1fr}aside{position:static;max-height:none}}
 
+  /* ---- 欄位篩選 dropdown ---- */
+  .coldd{position:relative;display:inline-block}
+  #colPanel{position:absolute;top:calc(100% + 5px);left:0;z-index:80;background:var(--bg2);
+    border:1px solid var(--line);border-radius:8px;padding:9px 10px;min-width:250px;
+    max-height:min(70vh,520px);overflow-y:auto;box-shadow:0 12px 34px #000000bb;display:none}
+  #colPanel.open{display:block}
+  #colPanel .cgrp{font-size:10px;color:var(--fg3);letter-spacing:.6px;text-transform:uppercase;
+    margin:8px 0 3px;font-weight:600}
+  #colPanel .cgrp:first-child{margin-top:0}
+  #colPanel label{display:flex;align-items:center;gap:7px;padding:3px 5px;border-radius:4px;
+    font-size:12px;color:var(--fg2);cursor:pointer;user-select:none;white-space:nowrap}
+  #colPanel label:hover{background:var(--bg3);color:var(--fg)}
+  #colPanel label.lock{opacity:.55;cursor:not-allowed}
+  #colPanel input[type=checkbox]{accent-color:var(--accent);width:13px;height:13px;margin:0;flex:none}
+  #colPanel .prow{display:flex;gap:6px;margin-top:9px;border-top:1px solid var(--line);padding-top:8px}
+  #colPanel .prow button{flex:1;padding:4px 6px;justify-content:center}
+  td.why{white-space:normal;text-align:left;min-width:250px;max-width:360px;font-family:inherit;
+    color:var(--fg2);font-size:11.5px;line-height:1.55}
+
   /* ---- 白話解釋面板 ---- */
   #explainPanel h2{margin-top:0}
   .ex-tldr{font-size:14px;line-height:1.7;color:var(--fg);margin:4px 0 12px;font-weight:600}
@@ -105,6 +124,8 @@
   .ex-label{font-size:10.5px;color:var(--fg3);letter-spacing:.8px;text-transform:uppercase;
     margin:12px 0 4px;font-weight:600}
   .ex-para{font-size:13px;line-height:1.9;color:var(--fg2);margin:0 0 10px}
+  .ex-para b{color:var(--fg)}
+  .ex-para .phead{color:var(--accent);font-weight:600}
   .ex-terms{margin:2px 0 6px}
   .ex-term{display:inline-block;background:var(--bg3);border:1px solid var(--line);border-radius:6px;
     padding:4px 9px;margin:0 6px 6px 0;font-size:11.5px;line-height:1.6;color:var(--fg2)}
@@ -216,17 +237,18 @@
     </div>
 
     <div class="panel">
-      <h2 style="margin-top:0">策略時機 <span class="muted" style="text-transform:none;letter-spacing:0">（而家係唔係開跑／加大嘅時機 · 全部由持倉數據實時算出 · 點列＝設焦點 · 點策略名＝複製）</span></h2>
+      <h2 style="margin-top:0">策略總表 <span class="muted" style="text-transform:none;letter-spacing:0">（點欄位排序 · 點列＝只看該策略並設為焦點 · 點策略名＝複製 · 「欄位」可自選顯示邊幾欄）</span></h2>
       <div class="btnrow" id="timingSummary"></div>
-      <div style="overflow-x:auto"><table id="timingTbl"><thead></thead><tbody></tbody></table></div>
-      <p class="hint" id="timingHint"></p>
-      <details id="timingHow"><summary>點樣判斷？（數據説話，零預測）</summary><div id="timingHowBody"></div></details>
-    </div>
-
-    <div class="panel">
-      <h2 style="margin-top:0">指標表 <span class="muted" style="text-transform:none;letter-spacing:0">（點欄位排序 · 點列＝只看該策略並設為焦點 · 點策略名＝複製）</span></h2>
+      <div class="btnrow">
+        <div class="coldd">
+          <button id="btnCols">欄位 ▾</button>
+          <div id="colPanel"></div>
+        </div>
+        <span class="lbl" id="colCount"></span>
+      </div>
       <div style="overflow-x:auto"><table id="tbl"><thead></thead><tbody></tbody></table></div>
       <p class="hint" id="tblHint"></p>
+      <details id="timingHow"><summary>時機燈點樣判斷？（數據説話，零預測）</summary><div id="timingHowBody"></div></details>
     </div>
 
     <div class="panel" id="explainPanel">
@@ -261,8 +283,15 @@ let sortKey = "nav", sortAsc = false;
 let navChart = null, ratioChart = null, coinsChart = null;
 
 const $ = (s) => document.querySelector(s);
-const pct = (v, d=2) => (v===null||v===undefined||isNaN(v)) ? "–" : (v*100).toFixed(d)+"%";
-const num = (v, d=4) => (v===null||v===undefined||isNaN(v)) ? "–" : Number(v).toFixed(d);
+const isNum = (v) => !(v===null||v===undefined||isNaN(v));
+// 千分位：整數部分每三位加逗號（例 1,000 / 12,345.67 / -1,234.5）
+const grp = (s) => {
+  const neg = s.startsWith("-"); const t = neg ? s.slice(1) : s;
+  const [i, d] = t.split(".");
+  return (neg?"-":"") + i.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (d !== undefined ? "."+d : "");
+};
+const pct = (v, d=2) => isNum(v) ? grp((v*100).toFixed(d))+"%" : "–";
+const num = (v, d=4) => isNum(v) ? grp(Number(v).toFixed(d)) : "–";
 const cls = (v) => v>0 ? "pos" : (v<0 ? "neg" : "muted");
 const fmtDate = (ts) => { const d=new Date(ts);
   const p=(x)=>String(x).padStart(2,"0");
@@ -392,7 +421,7 @@ function renderList(){
       const m = s.metrics, b = s.backtest;
       const mt = pending
         ? (b ? `回測 ${(b.apy*100).toFixed(0)}%` : "未開始")
-        : `${(m.nav).toFixed(3)} / ${(m.cagr_on_sample*100).toFixed(0)}%`;
+        : `${num(m.nav,3)} / ${pct(m.cagr_on_sample,0)}`;
       const tip = `${s.label}\n${descOf(s.id)}\n內部代號：${s.id}${b?'　回測淨值 '+Number(b.nav).toLocaleString()+' 倍':''}`;
       d.innerHTML = `<span class="sw" style="background:${pending?'#484f58':colorOf(s.id)}"></span>
                      <span class="nm" title="${escHtml(tip)}">${escHtml(disp(s))}</span>
@@ -413,83 +442,187 @@ function renderList(){
 }
 
 // ---------------------------------------------------------------- 表格
+// 欄位定義：k=鍵、l=標題、g=分組、def=預設顯示、lock=唔可以隱藏、get=排序取值
+// 時機欄（timing）用 curState() 實時算出，每 render 快取一次，唔會重複掃 720 小時
+let _ts = {};
+const TS = (s) => (_ts[s.id] || (_ts[s.id] = curState(s)));
+
 const COLS = [
-  ["label","策略",(s)=>disp(s),false],
-  ["time","時點",(s)=>s.time,false],
-  ["bt_nav","回測 NAV",(s)=>s.backtest?s.backtest.nav:null,true,"bt"],
-  ["bt_apy","回測 APY",(s)=>s.backtest?s.backtest.apy:null,true,"bt"],
-  ["bt_mdd","回測 MDD",(s)=>s.backtest?s.backtest.mdd:null,true,"bt"],
-  ["bt_sharpe","回測 Sharpe",(s)=>s.backtest?s.backtest.sharpe:null,true,"bt"],
-  ["nav","實盤 NAV",(s)=>s.metrics?s.metrics.nav:null,true],
-  ["total_return","實盤累積",(s)=>s.metrics?s.metrics.total_return:null,true],
-  ["mdd","實盤 MDD",(s)=>s.metrics?s.metrics.mdd:null,true],
-  ["cagr_on_sample","實盤 APY(樣本)",(s)=>s.metrics?s.metrics.cagr_on_sample:null,true],
-  ["sharpe","實盤 Sharpe",(s)=>s.metrics?s.metrics.sharpe:null,true],
-  ["vol_ann","年化波動",(s)=>s.metrics?s.metrics.vol_ann:null,true],
-  ["dd_now","當前回撤",(s)=>s.metrics?s.metrics.dd_now:null,true],
-  ["cost_usdt","費用+資金費",(s)=>s.metrics?s.metrics.cost_usdt:null,true],
-  ["turnover_x","週轉(x)",(s)=>s.metrics?s.metrics.turnover_x:null,true],
-  ["avg_lev","平均槓桿",(s)=>s.metrics?s.metrics.avg_lev:null,true],
-  ["avg_lsr","平均多空比",(s)=>s.metrics?s.metrics.avg_lsr:null,true],
-  ["avg_longs","平均多幣",(s)=>s.metrics?s.metrics.avg_longs:null,true],
-  ["avg_shorts","平均空幣",(s)=>s.metrics?s.metrics.avg_shorts:null,true],
-  ["days","樣本天數",(s)=>s.metrics?s.metrics.days:null,true],
+  {k:"label",          l:"策略",        g:"base",  def:true,  lock:true, get:(s)=>disp(s)},
+  {k:"timing",         l:"時機燈",      g:"timing",def:true,  get:(s)=>TIMING_LEVELS[TS(s).level].rank},
+  {k:"hold",           l:"持倉 多/空",  g:"timing",def:true,  get:(s)=>{const t=TS(s); return t.nl===null?null:t.nl+t.ns}},
+  {k:"ret30",          l:"近30日",      g:"timing",def:true,  get:(s)=>TS(s).ret30},
+  {k:"expo",           l:"曝險 多/空",  g:"timing",def:false, get:(s)=>{const t=TS(s); return (t.lr===null||t.sr===null)?null:t.lr+t.sr}},
+  {k:"act",            l:"有貨時間",    g:"timing",def:false, get:(s)=>TS(s).act},
+  {k:"why",            l:"點解",        g:"timing",def:false, get:(s)=>null},
+  {k:"time",           l:"時點",        g:"base",  def:false, get:(s)=>s.time},
+  {k:"bt_nav",         l:"回測 NAV",    g:"bt",    def:true,  get:(s)=>s.backtest?s.backtest.nav:null},
+  {k:"bt_apy",         l:"回測 APY",    g:"bt",    def:true,  get:(s)=>s.backtest?s.backtest.apy:null},
+  {k:"bt_mdd",         l:"回測 MDD",    g:"bt",    def:true,  get:(s)=>s.backtest?s.backtest.mdd:null},
+  {k:"bt_sharpe",      l:"回測 Sharpe", g:"bt",    def:false, get:(s)=>s.backtest?s.backtest.sharpe:null},
+  {k:"nav",            l:"實盤 NAV",    g:"live",  def:true,  get:(s)=>s.metrics?s.metrics.nav:null},
+  {k:"total_return",   l:"實盤累積",    g:"live",  def:true,  get:(s)=>s.metrics?s.metrics.total_return:null},
+  {k:"mdd",            l:"實盤 MDD",    g:"live",  def:true,  get:(s)=>s.metrics?s.metrics.mdd:null},
+  {k:"cagr_on_sample", l:"實盤 APY(樣本)", g:"live", def:true, get:(s)=>s.metrics?s.metrics.cagr_on_sample:null},
+  {k:"sharpe",         l:"實盤 Sharpe", g:"live",  def:true,  get:(s)=>s.metrics?s.metrics.sharpe:null},
+  {k:"vol_ann",        l:"年化波動",    g:"live",  def:false, get:(s)=>s.metrics?s.metrics.vol_ann:null},
+  {k:"dd_now",         l:"當前回撤",    g:"live",  def:true,  get:(s)=>s.metrics?s.metrics.dd_now:null},
+  {k:"cost_usdt",      l:"費用+資金費", g:"live",  def:false, get:(s)=>s.metrics?s.metrics.cost_usdt:null},
+  {k:"turnover_x",     l:"週轉(x)",     g:"live",  def:false, get:(s)=>s.metrics?s.metrics.turnover_x:null},
+  {k:"avg_lev",        l:"平均槓桿",    g:"live",  def:false, get:(s)=>s.metrics?s.metrics.avg_lev:null},
+  {k:"avg_lsr",        l:"平均多空比",  g:"live",  def:false, get:(s)=>s.metrics?s.metrics.avg_lsr:null},
+  {k:"avg_longs",      l:"平均多幣",    g:"live",  def:false, get:(s)=>s.metrics?s.metrics.avg_longs:null},
+  {k:"avg_shorts",     l:"平均空幣",    g:"live",  def:false, get:(s)=>s.metrics?s.metrics.avg_shorts:null},
+  {k:"days",           l:"樣本天數",    g:"live",  def:false, get:(s)=>s.metrics?s.metrics.days:null},
 ];
+const COL_GROUPS = [["base","基本"],["timing","策略時機（實時）"],["bt","回測（2021–2026）"],["live","實盤（模擬盤至今）"]];
+const COLS_LS = "pt_cols_v2";
+
+let visibleCols = null;
+function loadCols(){
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(COLS_LS) || "null"); } catch(_) {}
+  visibleCols = new Set(Array.isArray(saved) && saved.length
+    ? saved.filter(k => COLS.some(c=>c.k===k))
+    : COLS.filter(c=>c.def).map(c=>c.k));
+  COLS.filter(c=>c.lock).forEach(c=>visibleCols.add(c.k));   // 「策略」永遠顯示
+}
+function saveCols(){
+  try { localStorage.setItem(COLS_LS, JSON.stringify([...visibleCols])); } catch(_) {}
+}
+function renderColPanel(){
+  const box = $("#colPanel"); if(!box) return;
+  box.innerHTML = COL_GROUPS.map(([g,label])=>{
+    const items = COLS.filter(c=>c.g===g);
+    if(!items.length) return "";
+    return `<div class="cgrp">${label}</div>` + items.map(c=>{
+      const on = visibleCols.has(c.k);
+      const lock = !!c.lock;
+      return `<label class="${lock?'lock':''}"><input type="checkbox" data-col="${c.k}"${on?" checked":""}${lock?" disabled":""}>${c.l}</label>`;
+    }).join("");
+  }).join("") +
+  `<div class="prow"><button data-colact="def">預設</button><button data-colact="all">全開</button><button data-colact="min">最少</button></div>`;
+  box.querySelectorAll("input[data-col]").forEach(cb=>{
+    cb.onchange = () => {
+      if(cb.checked) visibleCols.add(cb.dataset.col); else visibleCols.delete(cb.dataset.col);
+      saveCols(); renderTable(); renderColPanel();
+    };
+  });
+  box.querySelectorAll("button[data-colact]").forEach(b=>{
+    b.onclick = (e) => {
+      e.stopPropagation();
+      const a = b.dataset.colact;
+      if(a==="all") visibleCols = new Set(COLS.map(c=>c.k));
+      else if(a==="def") visibleCols = new Set(COLS.filter(c=>c.def).map(c=>c.k));
+      else visibleCols = new Set(["label","timing","bt_nav","bt_apy","nav","total_return","mdd"]);
+      COLS.filter(c=>c.lock).forEach(c=>visibleCols.add(c.k));
+      saveCols(); renderTable(); renderColPanel();
+    };
+  });
+  const n = COLS.filter(c=>visibleCols.has(c.k)).length;
+  $("#colCount").textContent = `已顯示 ${n} / ${COLS.length} 欄`;
+}
+
+function cellHtml(c, s){
+  const m = s.metrics, b = s.backtest;
+  const t = (s.status === "ok") ? TS(s) : null;
+  const cl = (v)=> isNum(v) ? (v>0?"pos":(v<0?"neg":"muted")) : "muted";
+  const T = (v,d)=> num(v,d);
+  const Pp = (v,d)=> pct(v,d);
+  switch(c.k){
+    case "label":
+      return `<td class="copyname"><span class="sw" style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${s.status==="ok"?colorOf(s.id):'#484f58'};margin-right:6px"></span>${escHtml(disp(s))}</td>`;
+    case "timing": {
+      if(!t || t.level==="none") return `<td class="muted">–</td>`;
+      const L = TIMING_LEVELS[t.level];
+      return `<td title="${escHtml(t.why)}"><span class="tdot" style="background:${L.dot}"></span>${L.tag}</td>`;
+    }
+    case "hold":
+      return (t && t.nl!==null) ? `<td>多 ${t.nl} / 空 ${t.ns}</td>` : `<td class="muted">–</td>`;
+    case "expo":
+      return (t && t.lr!==null && t.sr!==null)
+        ? `<td class="muted">${(t.lr*100).toFixed(0)}% / ${(t.sr*100).toFixed(0)}%</td>` : `<td class="muted">–</td>`;
+    case "ret30":
+      return t && t.ret30!==null ? `<td class="${cl(t.ret30)}">${Pp(t.ret30,1)}</td>` : `<td class="muted">–</td>`;
+    case "act":
+      return t && t.act!==null ? `<td class="muted">${(t.act*100).toFixed(0)}%</td>` : `<td class="muted">–</td>`;
+    case "why":
+      return t ? `<td class="why">${escHtml(t.why)}</td>` : `<td class="muted">–</td>`;
+    case "time":   return `<td class="muted">${s.time}</td>`;
+    case "bt_nav": return `<td class="btcol">${T(b&&b.nav,0)}</td>`;
+    case "bt_apy": return `<td class="btcol ${cl(b&&b.apy)}">${Pp(b&&b.apy,1)}</td>`;
+    case "bt_mdd": return `<td class="btcol ${cl(b&&b.mdd)}">${Pp(b&&b.mdd,2)}</td>`;
+    case "bt_sharpe": return `<td class="btcol muted">${T(b&&b.sharpe,2)}</td>`;
+    case "nav":    return `<td>${T(m&&m.nav,4)}</td>`;
+    case "total_return": return `<td class="${cl(m&&m.total_return)}">${Pp(m&&m.total_return,2)}</td>`;
+    case "mdd":    return `<td class="${cl(m&&m.mdd)}">${Pp(m&&m.mdd,2)}</td>`;
+    case "cagr_on_sample": return `<td class="${cl(m&&m.cagr_on_sample)}">${Pp(m&&m.cagr_on_sample,1)}</td>`;
+    case "sharpe": return `<td class="${cl(m&&m.sharpe)}">${T(m&&m.sharpe,2)}</td>`;
+    case "vol_ann":return `<td class="muted">${Pp(m&&m.vol_ann,1)}</td>`;
+    case "dd_now": return `<td class="${cl(m&&m.dd_now)}">${Pp(m&&m.dd_now,2)}</td>`;
+    case "cost_usdt": return `<td class="muted">${T(m&&m.cost_usdt,0)}</td>`;
+    case "turnover_x": return `<td class="muted">${T(m&&m.turnover_x,0)}</td>`;
+    case "avg_lev": return `<td class="muted">${T(m&&m.avg_lev,2)}</td>`;
+    case "avg_lsr": return `<td class="muted">${T(m&&m.avg_lsr,2)}</td>`;
+    case "avg_longs": return `<td class="muted">${T(m&&m.avg_longs,0)}</td>`;
+    case "avg_shorts": return `<td class="muted">${T(m&&m.avg_shorts,0)}</td>`;
+    case "days":   return `<td class="muted">${T(m&&m.days,0)}</td>`;
+    default: return `<td class="muted">–</td>`;
+  }
+}
+
+function renderTimingSummary(){
+  const okRows = S.filter(s=>s.status==="ok");
+  const cnt = {}; for(const k in TIMING_LEVELS) cnt[k]=0;
+  let sumL=0, sumS=0, nExp=0;
+  for(const s of okRows){ const t=TS(s); cnt[t.level]++;
+    if(t.lr!==null && t.sr!==null){ sumL+=t.lr; sumS+=t.sr; nExp++; } }
+  const box = $("#timingSummary"); if(!box) return;
+  box.innerHTML =
+    `<span class="pill">可跑 ${okRows.length}</span>` +
+    Object.keys(TIMING_LEVELS).filter(k=>cnt[k]>0).map(k=>
+      `<span class="pill"><span class="tdot" style="background:${TIMING_LEVELS[k].dot}"></span>${TIMING_LEVELS[k].tag} ${cnt[k]}</span>`).join("") +
+    (nExp ? `<span class="pill">市場平均曝險：多 ${(sumL/nExp*100).toFixed(0)}% / 空 ${(sumS/nExp*100).toFixed(0)}%</span>` : "");
+}
 
 function renderTable(){
   rebuildOrder();
+  _ts = {};
+  if(!visibleCols) loadCols();
+  const cols = COLS.filter(c=>visibleCols.has(c.k));
   const rows0 = S.filter(s=>s.status==="ok" || s.backtest);
+  const sortCol = COLS.find(c=>c.k===sortKey) || COLS.find(c=>c.k==="nav");
+  if(!COLS.some(c=>c.k===sortKey)) sortKey = sortCol.k;
   rows0.sort((a,b)=>{
-    const f = COLS.find(c=>c[0]===sortKey)[2];
-    let x=f(a), y=f(b);
-    if(typeof x==="string"){ return sortAsc ? x.localeCompare(y) : y.localeCompare(x); }
-    if(x===null||x===undefined) x=-Infinity;
-    if(y===null||y===undefined) y=-Infinity;
+    let x = sortCol.get(a), y = sortCol.get(b);
+    if(typeof x==="string" || typeof y==="string"){
+      return sortAsc ? String(x??"").localeCompare(String(y??"")) : String(y??"").localeCompare(String(x??""));
+    }
+    if(!isNum(x)) x = -Infinity;
+    if(!isNum(y)) y = -Infinity;
     return sortAsc ? x-y : y-x;
   });
   const th = $("#tbl thead"), tb = $("#tbl tbody");
-  th.innerHTML = "<tr>" + COLS.map(c=>
-    `<th data-k="${c[0]}" class="${c[0]===sortKey?'sorted'+(sortAsc?' asc':''):''} ${c[4]==='bt'?'btcol':''}">${c[1]}</th>`).join("") + "</tr>";
+  th.innerHTML = "<tr>" + cols.map(c=>
+    `<th data-k="${c.k}" class="${c.k===sortKey?'sorted'+(sortAsc?' asc':''):''} ${c.g==='bt'?'btcol':''}">${c.l}</th>`).join("") + "</tr>";
   th.querySelectorAll("th").forEach(el=>{
     el.onclick = () => { const k = el.dataset.k;
       if(sortKey===k) sortAsc = !sortAsc; else { sortKey=k; sortAsc=false; }
       renderTable(); };
   });
-  tb.innerHTML = rows0.map(s=>{
-    const m = s.metrics, b = s.backtest;
-    const n = (v,d=4)=> (v===null||v===undefined||isNaN(v)) ? "–" : Number(v).toFixed(d);
-    const p = (v,d=2)=> (v===null||v===undefined||isNaN(v)) ? "–" : (v*100).toFixed(d)+"%";
-    const c = (v)=> (v===null||v===undefined||isNaN(v)) ? "muted" : (v>0?"pos":(v<0?"neg":"muted"));
-    return `<tr data-id="${s.id}" class="${rowCls(s.id)}">
-      <td><span class="sw" style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${s.status==="ok"?colorOf(s.id):'#484f58'};margin-right:6px"></span>${escHtml(disp(s))}</td>
-      <td class="muted">${s.time}</td>
-      <td class="btcol">${n(b&&b.nav,0)}</td>
-      <td class="btcol ${c(b&&b.apy)}">${p(b&&b.apy,1)}</td>
-      <td class="btcol ${c(b&&b.mdd)}">${p(b&&b.mdd,2)}</td>
-      <td class="btcol muted">${n(b&&b.sharpe,2)}</td>
-      <td>${n(m&&m.nav,4)}</td>
-      <td class="${c(m&&m.total_return)}">${p(m&&m.total_return,2)}</td>
-      <td class="${c(m&&m.mdd)}">${p(m&&m.mdd,2)}</td>
-      <td class="${c(m&&m.cagr_on_sample)}">${p(m&&m.cagr_on_sample,1)}</td>
-      <td class="${c(m&&m.sharpe)}">${n(m&&m.sharpe,2)}</td>
-      <td class="muted">${p(m&&m.vol_ann,1)}</td>
-      <td class="${c(m&&m.dd_now)}">${p(m&&m.dd_now,2)}</td>
-      <td class="muted">${n(m&&m.cost_usdt,0)}</td>
-      <td class="muted">${n(m&&m.turnover_x,0)}</td>
-      <td class="muted">${n(m&&m.avg_lev,2)}</td>
-      <td class="muted">${n(m&&m.avg_lsr,2)}</td>
-      <td class="muted">${n(m&&m.avg_longs,0)}</td>
-      <td class="muted">${n(m&&m.avg_shorts,0)}</td>
-      <td class="muted">${n(m&&m.days,0)}</td>
-    </tr>`;
-  }).join("");
+  tb.innerHTML = rows0.map(s=>
+    `<tr data-id="${s.id}" class="${rowCls(s.id)}">` + cols.map(c=>cellHtml(c,s)).join("") + `</tr>`
+  ).join("");
   wireNameCells(tb);
+  renderTimingSummary();
+  const cc = $("#colCount");
+  if(cc) cc.textContent = `已顯示 ${cols.length} / ${COLS.length} 欄`;
   const nBt = S.filter(s=>s.backtest).length;
   $("#tblHint").innerHTML =
     `<b>回測</b>＝首次回測（2021–2026，按 accounts docstring / neutral_ranked.csv），` +
-    `<b>實盤</b>＝模擬盤至今。兩者口徑唔同唔可以直接比。<br>` +
+    `<b>實盤</b>＝模擬盤至今，<b>時機</b>＝由實盤持倉數據實時算出。三者口徑唔同唔可以直接比。<br>` +
     `${rows0.length} 行（回測 ${nBt} · 實盤 ${okList().length}） · ` +
-    `排序：${COLS.find(c=>c[0]===sortKey)[1]} ${sortAsc?'升':'降'}`;
+    `排序：${sortCol.l} ${sortAsc?'升':'降'} · 顯示 ${cols.length} 欄`;
 }
 
 // ---------------------------------------------------------------- 圖表
@@ -539,7 +672,7 @@ function drawNav(){
   const opts = {
     responsive:true, maintainAspectRatio:false, animation:false,
     interaction:{mode:"index", intersect:false},
-    plugins: basePlugins(v=> ymode==="log" ? `NAV ${v.toFixed(3)}` : `${v.toFixed(2)}%`),
+    plugins: basePlugins(v=> ymode==="log" ? `NAV ${num(v,3)}` : `${grp(v.toFixed(2))+"%"}`),
     scales:{
       x: xScale(),
       y: yScale,
@@ -565,7 +698,7 @@ function drawRatio(){
   const opts = {
     responsive:true, maintainAspectRatio:false, animation:false,
     interaction:{mode:"index", intersect:false},
-    plugins: basePlugins(v=> (v*100).toFixed(1)+"%"),
+    plugins: basePlugins(v=> pct(v,1)),
     scales:{
       x: xScale(),
       y:{stacked:true, min:0, grid:{color:"#21262d"}, ticks:{color:"#6e7681", font:{size:10}},
@@ -587,7 +720,7 @@ function drawCoins(){
   const opts = {
     responsive:true, maintainAspectRatio:false, animation:false,
     interaction:{mode:"index", intersect:false},
-    plugins: basePlugins(v=> v.toFixed(0)+" 個"),
+    plugins: basePlugins(v=> grp(v.toFixed(0))+" 個"),
     scales:{
       x: xScale(),
       y:{beginAtZero:true, grid:{color:"#21262d"}, ticks:{color:"#6e7681", font:{size:10}, precision:0},
@@ -604,7 +737,7 @@ function draw(){
   const fs = focusId ? stOf(focusId) : null;
   const fm = fs && fs.metrics;
   $("#capNavFocus").textContent = (fs && fm)
-    ? `${disp(fs)}：NAV ${fm.nav.toFixed(4)}（${(fm.total_return*100).toFixed(2)}%）· MDD ${(fm.mdd*100).toFixed(2)}% · 當前回撤 ${(fm.dd_now*100).toFixed(2)}%`
+    ? `${disp(fs)}：NAV ${num(fm.nav,4)}（${pct(fm.total_return,2)}）· MDD ${pct(fm.mdd,2)} · 當前回撤 ${pct(fm.dd_now,2)}`
     : "（未選焦點）";
   const n = S.filter(s=>s.status==="ok" && selected.has(s.id)).length;
   const b = focusId ? EQ[focusId] : null;
@@ -613,7 +746,7 @@ function draw(){
     : "未選擇任何策略 — 按「套用」取最佳 N 個，或由左邊揀。";
 }
 
-function renderAll(){ renderList(); renderTable(); draw(); renderTiming(); renderExplain(); }
+function renderAll(){ renderList(); renderTable(); draw(); renderExplain(); }
 
 // ---------------------------------------------------------------- 策略時機
 // 全部嚟自框架每小時記錄：symbol_long_num / symbol_short_num（持倉幣數）、
@@ -659,39 +792,9 @@ function curState(s){
   }
   return {level, nl, ns, lr, sr, ret30, act:actPct, holding, why};
 }
-function renderTiming(){
-  const rows = S.filter(s=>s.status==="ok").map(s=>({s, t:curState(s)}));
-  rows.sort((a,b)=> TIMING_LEVELS[b.t.level].rank - TIMING_LEVELS[a.t.level].rank
-                    || a.s.label.localeCompare(b.s.label));
-  // 匯總：各燈號數量＋市場平均曝險
-  const cnt = {}; for(const k in TIMING_LEVELS) cnt[k]=0;
-  let sumL=0, sumS=0, nExp=0;
-  for(const {t} of rows){ cnt[t.level]++;
-    if(t.lr!==null && t.sr!==null){ sumL+=t.lr; sumS+=t.sr; nExp++; } }
-  $("#timingSummary").innerHTML =
-    `<span class="pill">可跑 ${rows.length}</span>` +
-    Object.keys(TIMING_LEVELS).filter(k=>cnt[k]>0).map(k=>
-      `<span class="pill"><span class="tdot" style="background:${TIMING_LEVELS[k].dot}"></span>${TIMING_LEVELS[k].tag} ${cnt[k]}</span>`).join("") +
-    (nExp ? `<span class="pill">市場平均曝險：多 ${(sumL/nExp*100).toFixed(0)}% / 空 ${(sumS/nExp*100).toFixed(0)}%</span>` : "");
-  const th = $("#timingTbl thead"), tb = $("#timingTbl tbody");
-  th.innerHTML = "<tr><th>策略</th><th>時機燈</th><th>而家持倉</th><th>曝險（多/空）</th><th>近30日</th><th>有貨時間</th><th style='text-align:left'>點解</th></tr>";
-  tb.innerHTML = rows.map(({s,t})=>{
-    const L = TIMING_LEVELS[t.level];
-    const holdTxt = (t.nl===null) ? "–" : `多 ${t.nl} / 空 ${t.ns}`;
-    const expTxt = (t.lr===null||t.sr===null) ? "–" : `${(t.lr*100).toFixed(0)}% / ${(t.sr*100).toFixed(0)}%`;
-    const rTxt = (t.ret30===null) ? "–" : `<span class="${t.ret30>=0?'pos':'neg'}">${(t.ret30*100).toFixed(1)}%</span>`;
-    const aTxt = (t.act===null) ? "–" : (t.act*100).toFixed(0)+"%";
-    return `<tr data-id="${s.id}" class="${rowCls(s.id)}">
-      <td>${escHtml(disp(s))}</td>
-      <td><span class="tdot" style="background:${L.dot}"></span>${L.tag}</td>
-      <td>${holdTxt}</td><td class="muted">${expTxt}</td><td>${rTxt}</td><td class="muted">${aTxt}</td>
-      <td class="muted" style="text-align:left;white-space:normal">${t.why}</td>
-    </tr>`;
-  }).join("");
-  wireNameCells(tb);
-  $("#timingHint").textContent =
-    `按嚴重程度排序（警訊 → 觀察 → 順風 → 等訊號）· 持倉／曝險取最新一個小時 · 近30日＝最新淨值 ÷ 30日前淨值 − 1 · 有貨時間＝近 30 日有持倉嘅小時佔比`;
-  $("#timingHowBody").innerHTML = `
+function renderTimingHow(){
+  const box = $("#timingHowBody"); if(!box) return;
+  box.innerHTML = `
     <p class="ex-para"><b>原始數據</b>（全部嚟自框架每小時記錄，dashboard 零主觀加工）：每帳戶每小時記低
     <b>持倉幣數</b>（多頭／空頭各有幾多隻）、<b>多空曝險</b>（持倉市值 ÷ 賬戶淨值）、<b>淨值</b>。</p>
     <p class="ex-para"><b>「而家係咪開跑嘅時機」點樣答：</b></p>
@@ -726,8 +829,17 @@ function renderExplain(){
     (t.lr !== null && t.sr !== null ? ` · 曝險 多 ${(t.lr*100).toFixed(0)}% / 空 ${(t.sr*100).toFixed(0)}%` : "") +
     (t.ret30 !== null ? ` · 近30日 <span class="${t.ret30>=0?'pos':'neg'}">${(t.ret30*100).toFixed(1)}%</span>` : "") +
     ` — ${t.why}</div>`;
+  // 詳細白話：准許 <b> / <br>（先全 escape，再還原呢兩個標籤，其他一律當文字）
+  const richText = (raw) => {
+    let x = esc(raw);
+    x = x.replace(/&lt;br\s*\/?&gt;/g, "<br>")
+         .replace(/&lt;b&gt;/g, "<b>").replace(/&lt;\/b&gt;/g, "</b>");
+    // 段首【小標題】→ 高亮
+    x = x.replace(/^【([^】]{1,20})】/, '<b class="phead">$1</b>　');
+    return x;
+  };
   const paras = (e.detail && e.detail.length)
-    ? e.detail.map(t => `<p class="ex-para">${esc(t)}</p>`).join("")
+    ? e.detail.map(t => `<p class="ex-para">${richText(t)}</p>`).join("")
     : `<p class="ex-para">（未有詳細白話——新帳戶？睇下面技術細節先。）</p>`;
   const terms = (e.terms && e.terms.length)
     ? `<div class="ex-terms"><div class="ex-label">關鍵詞解碼</div>` +
@@ -810,6 +922,22 @@ $("#btnCode").onclick = () => {
 };
 $("#focusSel").onchange = (e) => { focusId = e.target.value || null; renderAll(); };
 
+// 欄位篩選 dropdown
+$("#btnCols").onclick = (e) => {
+  e.stopPropagation();
+  const p = $("#colPanel");
+  const open = !p.classList.contains("open");
+  p.classList.toggle("open", open);
+  $("#btnCols").classList.toggle("on", open);
+};
+document.addEventListener("click", (e) => {
+  const p = $("#colPanel");
+  if(!p || !p.classList.contains("open")) return;
+  if(p.contains(e.target) || e.target.id === "btnCols") return;
+  p.classList.remove("open");
+  $("#btnCols").classList.remove("on");
+});
+
 // ---------------------------------------------------------------- 密碼鎖
 const PWD_HASH = "08385f3c2bb94ceddb511d623a8cc1fb333174bff6e65117c012fbb6b053991e"; // sha256("xbx134")
 async function sha256Hex(s){
@@ -852,6 +980,7 @@ async function boot(){
   S = st.strategies; META = st.meta; EQ = eq.equity;
   $("#genAt").textContent = "資料時間 " + META.generated_at;
   $("#cnt").textContent = `實盤 ${META.n_with_data}/${META.n_accounts} · 回測 ${META.n_with_backtest ?? 0}`;
+  loadCols(); renderColPanel(); renderTimingHow();
   // URL 參數：?n=5&by=bt_apy&range=7&ymode=pct&focus=<帳戶>
   const q = new URLSearchParams(location.search);
   if(q.get("n")) $("#topN").value = q.get("n");

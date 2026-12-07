@@ -1,12 +1,12 @@
 {
  "meta": {
-  "generated_at": "2026-12-07 05:45:57 +0800",
-  "generated_ts": 1796593557,
+  "generated_at": "2026-12-08 00:38:29 +0800",
+  "generated_ts": 1796661509,
   "source": "/Users/leongsisan/Library/Application Support/bnpapertrade/position-mgmt-papertrade/data/仓位管理回测结果",
   "backtest_source": "/Users/leongsisan/Library/Application Support/bnpapertrade/logs/backtest_metrics.json",
   "n_accounts": 32,
   "n_with_data": 31,
-  "n_with_backtest": 24,
+  "n_with_backtest": 25,
   "runner": "/Users/leongsisan/Library/Application Support/bnpapertrade/logs/daily_papertrade.sh",
   "note": "實盤淨值來自框架輸出 data/仓位管理回测结果/<帳戶>/资金曲线.csv；回測欄來自 accounts docstring + neutral_ranked.csv（2021–2026 首次回測），兩者口徑唔同，唔可以直接比。APY(樣本) 為樣本外推到 365 天，樣本短會嚴重放大，只宜排序。"
  },
@@ -1532,7 +1532,17 @@
    "time": "06:00",
    "strategy_name": "cl1_26v6_x095",
    "desc": [],
-   "backtest": null,
+   "backtest": {
+    "nav": 456.34,
+    "apy": 0.18733,
+    "mdd": -0.1582,
+    "sharpe": null,
+    "win_rate": null,
+    "window": "2021-01-01 ~ 2026-10-19",
+    "note": "帳戶檔頭註解記錄（b5_vmb480_x095）；base 對照 NAV 332.74 / APY 172.10% / MDD -16.43%",
+    "source": "accounts docstring（# 註解行）",
+    "status": "ok"
+   },
    "status": "ok",
    "metrics": {
     "start": "2025-08-05 05:00",
@@ -1593,7 +1603,7 @@
   {
    "id": "0m_bq_rot",
    "code": "0m_bq_rot",
-   "label": "0m_bq_rot",
+   "label": "巴比Q・QQQ/BRK 輪動",
    "group": "other",
    "group_label": "自選組合",
    "file": "0m_bq_rot.py",
